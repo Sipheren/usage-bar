@@ -6,7 +6,8 @@ namespace UsageBar;
 internal sealed record LimitVm(string Name, string PercentText, string? CompactTrailing, string LargeTitle, string? LargeTrailing,
                                double Fraction, double? Tick, string PaceLine, bool HasPace, bool IsOver, Brush Color);
 
-internal sealed record IssueVm(string Message, bool CanConnect);
+/// <summary><paramref name="Detail"/> is the explanation shown on hover or click ("read more"), when the issue has one.</summary>
+internal sealed record IssueVm(string Message, bool CanConnect, string? Detail = null);
 
 internal sealed record ChartBarVm(double Height);
 
@@ -20,6 +21,7 @@ internal sealed class AccountVm
     public required string Name { get; init; }
     public required Brush Badge { get; init; }
     public string? HeaderNote { get; init; }
+    public string? HeaderNoteDetail { get; init; }
     public string? CostLine { get; init; }
     public IssueVm? Issue { get; init; }
     public List<LimitVm> Limits { get; init; } = new();
@@ -71,7 +73,7 @@ internal sealed class FlyoutVm
 
     static AccountVm Clone(AccountVm a, bool selected) => new()
     {
-        Id = a.Id, Tag = a.Tag, Name = a.Name, Badge = a.Badge, HeaderNote = a.HeaderNote, CostLine = a.CostLine, Issue = a.Issue,
+        Id = a.Id, Tag = a.Tag, Name = a.Name, Badge = a.Badge, HeaderNote = a.HeaderNote, HeaderNoteDetail = a.HeaderNoteDetail, CostLine = a.CostLine, Issue = a.Issue,
         Limits = a.Limits, NoLimits = a.NoLimits, ExtraUsage = a.ExtraUsage, ThirtyDays = a.ThirtyDays, Loading = a.Loading,
         ValuesOpacity = a.ValuesOpacity, UpdatedText = a.UpdatedText, Cost = a.Cost, Counting = a.Counting, Selected = selected,
     };
@@ -115,8 +117,11 @@ internal sealed class FlyoutVm
         {
             Id = a.Id, Tag = a.Tag, Name = a.Name, Badge = Hex(a.Preset.Badge),
             HeaderNote = pres.HeaderNote,
+            HeaderNoteDetail = pres.HeaderNoteDetail,
             CostLine = costLine,
-            Issue = pres.InlineIssue is { } issue ? new IssueVm(issue.Message(), issue.Kind == IssueKind.NotConnected) : null,
+            Issue = pres.InlineIssue is { } issue
+                ? new IssueVm(issue.Message() + (issue.Detail is null ? "" : " · read more"), issue.Kind == IssueKind.NotConnected, issue.Detail)
+                : null,
             Limits = limits,
             NoLimits = st.Snapshot is not null && limits.Count == 0 ? "No limits reported" : null,
             ExtraUsage = st.Snapshot?.Extra is { } e ? Formatters.ExtraUsageLine(e) : null,

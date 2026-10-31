@@ -1,5 +1,18 @@
 # Devlog
 
+## 2026-11-01 (Windows 0.1.10)
+
+- The flyout said "Claude Code login expired" overnight while Claude Code was signed in. The log showed
+  the cause: Claude Code's access token lasts 8 hours (`expiresAt` = write time + 8 h) and Claude Code
+  renews it only when it makes a request; Usage Bar only reads it. On 31 Oct it was renewed at 07:37,
+  ran out at 15:37 and was renewed at 05:42 the next morning, when Claude Code was next used.
+- The maintainer's call: don't renew it from Usage Bar (it supports several accounts), just say so. The
+  Claude Code account now keeps its last numbers with "Usage may be stale: old token · read more"; hover
+  or click shows the explanation (a wrapping tooltip). Test-first (3 new tests, 232 in all).
+- Checked in a temporary demo build: the note, the hover tooltip and the click tooltip. The first try used
+  an inline ToolTip element that never showed; a ToolTip bound to the text, with a window ToolTip style
+  that wraps, works for both.
+
 ## 2026-10-30 (macOS 0.3.4)
 
 - First run follows decision 20, as Windows 0.1.9: the Claude app is skipped only when the Claude Code

@@ -13,6 +13,26 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Vis"/>
         <local:NullToCollapsed x:Key="NotNull"/>
+        <!-- A note with an explanation behind it ("read more"): hover or click shows it. A note without one has no
+             tooltip (a null ToolTip shows nothing). -->
+        <Style x:Key="DetailNote" TargetType="TextBlock">
+            <Setter Property="ToolTipService.InitialShowDelay" Value="200"/>
+            <Setter Property="ToolTipService.ShowDuration" Value="60000"/>
+            <Setter Property="Cursor" Value="Help"/>
+            <Style.Triggers>
+                <Trigger Property="ToolTip" Value="{x:Null}">
+                    <Setter Property="Cursor" Value="{x:Null}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Tooltips wrap, so a long explanation stays a readable width. -->
+        <Style TargetType="ToolTip">
+            <Setter Property="ContentTemplate">
+                <Setter.Value>
+                    <DataTemplate><TextBlock Text="{Binding}" MaxWidth="320" TextWrapping="Wrap"/></DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
 
         <!-- The coloured tag square. -->
         <DataTemplate x:Key="Badge">
@@ -27,7 +47,8 @@
                 <Button DockPanel.Dock="Right" Content="Connect…" Style="{StaticResource WinButton}" Height="26" Padding="10,0" FontSize="12" Margin="8,0,0,0"
                         Visibility="{Binding CanConnect, Converter={StaticResource Vis}}" Click="Connect_Click"
                         ToolTip="Let Usage Bar read the Claude app's existing sign-in (read-only)."/>
-                <TextBlock Text="{Binding Message}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource OverPace}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Message}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource OverPace}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Style="{StaticResource DetailNote}" ToolTip="{Binding Detail}" MouseLeftButtonUp="Note_Click"/>
             </DockPanel>
         </DataTemplate>
 
@@ -82,7 +103,8 @@
                         <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
                         <!-- Each account's own age: sign-ins poll at different rates (decision 19). -->
                         <TextBlock Text="{Binding UpdatedText}" FontSize="11" Foreground="{DynamicResource Secondary}"/>
-                        <TextBlock Text="{Binding HeaderNote}" FontSize="11" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap" Visibility="{Binding HeaderNote, Converter={StaticResource NotNull}}"/>
+                        <TextBlock Text="{Binding HeaderNote}" FontSize="11" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap" Visibility="{Binding HeaderNote, Converter={StaticResource NotNull}}"
+                                   Style="{StaticResource DetailNote}" ToolTip="{Binding HeaderNoteDetail}" MouseLeftButtonUp="Note_Click"/>
                     </StackPanel>
                 </DockPanel>
                 <Border Margin="0,0,0,12" Visibility="{Binding Issue, Converter={StaticResource NotNull}}"><ContentPresenter Content="{Binding Issue}" ContentTemplate="{StaticResource Issue}"/></Border>
@@ -207,7 +229,8 @@
                     <StackPanel>
                         <TextBlock FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0"><Run Text="Claude · "/><Run Text="{Binding Name, Mode=OneWay}"/></TextBlock>
                         <TextBlock Text="{Binding UpdatedText}" FontSize="12" Foreground="{DynamicResource Secondary}" Margin="0,2,0,0"/>
-                        <TextBlock Text="{Binding HeaderNote}" FontSize="11" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap" Visibility="{Binding HeaderNote, Converter={StaticResource NotNull}}"/>
+                        <TextBlock Text="{Binding HeaderNote}" FontSize="11" Foreground="{DynamicResource Secondary}" TextWrapping="Wrap" Visibility="{Binding HeaderNote, Converter={StaticResource NotNull}}"
+                                   Style="{StaticResource DetailNote}" ToolTip="{Binding HeaderNoteDetail}" MouseLeftButtonUp="Note_Click"/>
                     </StackPanel>
                 </DockPanel>
                 <Border Height="1" Background="{DynamicResource Separator}" Margin="0,0,0,14"/>

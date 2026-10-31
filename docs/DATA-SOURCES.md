@@ -31,7 +31,7 @@ another app's files or Keychain items, and keeps tokens and cookies in memory fo
 | State | Shown as |
 |---|---|
 | No Keychain item | "Not signed in to Claude Code — run `claude` once" |
-| `expiresAt` passed | "Claude Code login expired — run `claude` once" (no request made) |
+| `expiresAt` passed | macOS: "Claude Code login expired — run `claude` once" (no request made). Windows 0.1.10: the last numbers stay, with "Usage may be stale: old token · read more"; hover or click explains that Claude Code's token lasts about 8 hours and renews only while Claude Code is used (no request made) |
 | Keychain read took over 10 s | "Keychain read timed out — try again" |
 | Usage request 401/403 | "Claude Code login rejected — run `claude` once" |
 
