@@ -458,9 +458,41 @@ public class RateLimitPresentationTests
     }
 
     [Fact]
+    public void AnOldClaudeCodeTokenKeepsTheNumbersAndExplainsOnRequest()
+    {
+        // Claude Code renews its token only while it is used; Usage Bar only reads it.
+        var p = new AccountPresentation(AccountIssue.ExpiredCli, true, timeZone: Utc);
+        Assert.Equal("Usage may be stale: old token · read more", p.HeaderNote);
+        Assert.Contains("8 hours", p.HeaderNoteDetail);
+        Assert.Contains("claude", p.HeaderNoteDetail);
+        Assert.Null(p.InlineIssue);
+        Assert.False(p.GreysValues);
+        // It wins over a skipped Refresh Now note: the token is why nothing updates.
+        Assert.Equal("Usage may be stale: old token · read more", new AccountPresentation(AccountIssue.ExpiredCli, true, Until, Utc).HeaderNote);
+    }
+
+    [Fact]
+    public void AnOldClaudeCodeTokenWithoutNumbersShowsTheSameNoteInline()
+    {
+        var p = new AccountPresentation(AccountIssue.ExpiredCli, false, timeZone: Utc);
+        Assert.Null(p.HeaderNote);
+        Assert.Equal(AccountIssue.ExpiredCli, p.InlineIssue);
+        Assert.NotNull(AccountIssue.ExpiredCli.Detail);
+    }
+
+    [Fact]
+    public void OnlyTheClaudeCodeTokenHasTheExplanation()
+    {
+        Assert.Null(AccountIssue.ExpiredDesktop.Detail);
+        Assert.Null(AccountIssue.Scope.Detail);
+        Assert.Null(AccountIssue.Network("offline").Detail);
+        Assert.Null(new AccountPresentation(AccountIssue.RateLimited(Until), true, timeZone: Utc).HeaderNoteDetail);
+    }
+
+    [Fact]
     public void IssueMessages()
     {
-        Assert.Equal("Claude Code login expired — run `claude` once", AccountIssue.ExpiredCli.Message(Utc));
+        Assert.Equal("Usage may be stale: old token", AccountIssue.ExpiredCli.Message(Utc));
         Assert.Equal("This sign-in can't read usage (scope)", AccountIssue.Scope.Message(Utc));
         Assert.Equal("Blocked by a Cloudflare check — open claude.ai in Firefox", AccountIssue.Cloudflare("Firefox").Message(Utc));
         Assert.Equal("Usage request failed (HTTP 500)", AccountIssue.Http(500).Message(Utc));

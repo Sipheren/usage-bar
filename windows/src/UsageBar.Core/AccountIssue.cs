@@ -25,7 +25,7 @@ public sealed record AccountIssue(IssueKind Kind, string? Text = null, int Code 
 
     public string Message(TimeZoneInfo? timeZone = null) => Kind switch
     {
-        IssueKind.ExpiredCli => "Claude Code login expired — run `claude` once",
+        IssueKind.ExpiredCli => "Usage may be stale: old token",
         IssueKind.ExpiredDesktop => "Open the Claude app to refresh its sign-in",
         IssueKind.NotConnected => "Allow Usage Bar to read the Claude app's sign-in",
         IssueKind.Cloudflare => "Blocked by a Cloudflare check — open claude.ai in " + Text,
@@ -35,6 +35,14 @@ public sealed record AccountIssue(IssueKind Kind, string? Text = null, int Code 
         IssueKind.RateLimited => "Rate limited — retrying after " + Formatters.ClockTime(Until ?? DateTimeOffset.UtcNow, timeZone),
         _ => Text ?? "",
     };
+
+    /// <summary>The longer explanation behind "read more", for the issues that have one.</summary>
+    public string? Detail => Kind == IssueKind.ExpiredCli
+        ? "Claude Code's sign-in token lasts about 8 hours, and Claude Code renews it only while you use it. Usage Bar only "
+          + "reads that token and never renews it, so after about 8 hours without Claude Code it can't check usage and the "
+          + "numbers shown are from the last check. Use Claude Code (run `claude`, or send it any prompt) and the numbers "
+          + "update at the next check."
+        : null;
 
     /// <summary>Issues that mean the shown values are old.</summary>
     public bool GreysValues => Kind != IssueKind.NotConnected;
@@ -200,6 +208,8 @@ public sealed class AccountPresentation
     const string Nbsp = " ";
 
     public string? HeaderNote { get; }
+    /// <summary>The explanation shown on hover or click of the header note ("read more"), when it has one.</summary>
+    public string? HeaderNoteDetail { get; }
     public AccountIssue? InlineIssue { get; }
     public bool GreysValues { get; }
 
@@ -208,6 +218,12 @@ public sealed class AccountPresentation
         if (issue is { Kind: IssueKind.RateLimited } && hasData)
         {
             HeaderNote = "Rate limited · next check" + Nbsp + Time(issue.Until ?? DateTimeOffset.UtcNow, timeZone);
+        }
+        else if (issue is { Kind: IssueKind.ExpiredCli } && hasData)
+        {
+            // Claude Code's token lapsed: keep the last numbers and say why they may be old.
+            HeaderNote = issue.Message(timeZone) + " · read more";
+            HeaderNoteDetail = issue.Detail;
         }
         else
         {

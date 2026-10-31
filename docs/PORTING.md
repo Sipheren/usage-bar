@@ -29,7 +29,8 @@ it on a Windows machine yet. Confirm every unverified item before relying on it,
 - **CLI version for the User-Agent:** the newest folder name in `%USERPROFILE%\.local\share\claude\versions`
   (`claude.exe` in `.local\bin` is the binary, not a link). **Verified on Windows 11.**
 - Read the file; never write, refresh or delete it. Claude Code manages it through `/login` and
-  `/logout`. Expired token: show "Claude Code login expired — run `claude` once" and make no request.
+  `/logout`. Expired token: make no request; keep the last numbers with "Usage may be stale: old token · read more",
+  whose hover or click explains the 8-hour token (from 0.1.10).
 - No permission prompt is involved, as on macOS.
 
 ### Claude desktop app login

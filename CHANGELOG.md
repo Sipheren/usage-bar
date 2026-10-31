@@ -23,6 +23,15 @@ The existing tags `v0.1.0` and `v0.2.0` are macOS releases.
   0.1.9 does. A Claude app signed in while Claude Code is signed out is added, even if `~/.claude.json`
   still names that account; before, that left no accounts.
 
+## [Windows 0.1.10] - 2026-11-01
+
+### Changed
+- Windows: when Claude Code's sign-in token has run out (it lasts about 8 hours and Claude Code renews it
+  only while it is used), the account keeps its last numbers with "Usage may be stale: old token · read
+  more" instead of the orange "Claude Code login expired — run `claude` once". Hovering over or clicking
+  the note explains it. Only the Claude Code account shows it; the numbers come back at the first check
+  after Claude Code is used again.
+
 ## [Windows 0.1.9] - 2026-10-30
 
 ### Fixed

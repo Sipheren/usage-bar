@@ -130,6 +130,15 @@ public partial class FlyoutWindow : Window
     void Quit_Click(object sender, RoutedEventArgs e) => quit();
     void Connect_Click(object sender, RoutedEventArgs e) => store.ConnectDesktop();
 
+    /// <summary>Clicking a "read more" note opens its explanation, as hovering does.</summary>
+    void Note_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { ToolTip: string text } note) return;
+        // The window's ToolTip style wraps the text.
+        _ = new ToolTip { Content = text, PlacementTarget = note, StaysOpen = false, IsOpen = true };
+        e.Handled = true;
+    }
+
     void Tab_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: Guid id })
