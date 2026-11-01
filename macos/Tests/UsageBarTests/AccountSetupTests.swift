@@ -31,6 +31,18 @@ final class FirstRunAccountsTests: XCTestCase {
         XCTAssertTrue(p.showInMenuBar)
     }
 
+    func testAClaudeCodeLoginCountsOnlyWhenItHoldsAToken() {
+        // A signed-out login keeps its keys with an empty token; that is not a sign-in (How it works, rule 3).
+        let empty = Data(#"{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0,"scopes":[],"subscriptionType":"team"}}"#.utf8)
+        XCTAssertThrowsError(try ClaudeCodeCredentials.parse(empty)) { XCTAssertEqual($0 as? CredentialError, .noToken) }
+        XCTAssertFalse(ClaudeCodeCredentials.countsAsSignIn(.noToken))
+        XCTAssertFalse(ClaudeCodeCredentials.countsAsSignIn(.notFound))
+        XCTAssertFalse(ClaudeCodeCredentials.countsAsSignIn(.malformed))
+        // There but unreadable right now (a Keychain error or a stuck call) still counts.
+        XCTAssertTrue(ClaudeCodeCredentials.countsAsSignIn(.keychainError(-25308)))
+        XCTAssertTrue(ClaudeCodeCredentials.countsAsSignIn(.timedOut))
+    }
+
     func testClaudeCodeMetadataWithoutTheKeychainItemIsNotASignIn() {
         // ~/.claude.json can outlive a sign-out; only the Keychain item counts.
         XCTAssertEqual(kinds(FoundSignIns(claudeCodeLogin: false, claudeCodeAccountUuid: cliUuid)), [])

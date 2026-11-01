@@ -305,8 +305,16 @@ public final class AccountFetcher: @unchecked Sendable {
 
         let accountUuid = config.lastKnownAccountUuid
         let cachedPath = accountUuid.flatMap { ctx.cachedChoice[$0] }
+        // Only tokens allowed to read usage (user:profile, or scopes the key doesn't name). The app also caches
+        // chat-only tokens, often with the latest expiry; those get a 403 for scope.
         let ordered = DesktopTokenParser.ordered(candidates, accountUuid: accountUuid,
-                                                 cachedPath: cachedPath, now: now)
+                                                 cachedPath: cachedPath, now: now).filter(\.mayReadUsage)
+        let scopeList = candidates.map { $0.scopes?.joined(separator: " ") ?? "not named" }.joined(separator: "; ")
+        Log.auth.info("desktop: \(candidates.count, privacy: .public) token candidates, \(ordered.count, privacy: .public) can read usage; scopes: \(scopeList, privacy: .public)")
+        if !candidates.isEmpty && ordered.isEmpty {
+            report.issue = cookieIssue ?? .scope
+            return report
+        }
         var chosen: TokenCandidate?
         // Trusted pick: a candidate tied to the account uuid, or an unexpired cached path.
         var trustedChoice = false

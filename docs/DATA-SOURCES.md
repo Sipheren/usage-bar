@@ -56,10 +56,10 @@ another app's files or Keychain items, and keeps tokens and cookies in memory fo
   expiry. It prefers one tied to `lastKnownAccountUuid`, then a cached choice (only while unexpired),
   then probes the unexpired candidates, latest expiry first, against `/api/oauth/profile`: the one
   whose account uuid matches wins, otherwise the first that answers 200.
-- **Scopes (Windows from 0.1.11; macOS not yet):** each cache key ends with the audience and the token's
+- **Scopes (Windows from 0.1.11, macOS from 0.3.6):** each cache key ends with the audience and the token's
   scopes, `…:https://api.anthropic.com:user:inference user:profile`. The usage endpoint needs
   `user:profile`. The app also caches chat-only tokens for the same account, often with the latest
-  expiry, and those get `403 OAuth token does not meet scope requirement user:profile`. Windows puts
+  expiry, and those get `403 OAuth token does not meet scope requirement user:profile`. The app puts
   tokens whose key names `user:profile` (or names no scopes) first and tries only those; when none can,
   it shows the scope message without a request. The cache's own account is unchanged: this only picks
   among the app's tokens for its signed-in account.
@@ -112,18 +112,17 @@ another app's files or Keychain items, and keeps tokens and cookies in memory fo
 ## First-run detection
 
 A build supports one or more accounts, up to one per sign-in source. On the very first launch (no saved
-settings) it creates an account only for each sign-in it finds, without any prompt and without reading
-a secret. Settings saved by an earlier version are loaded as they are: nothing adds, removes or renames
+settings) it creates an account only for each sign-in it finds, without any prompt. Settings saved by an earlier version are loaded as they are: nothing adds, removes or renames
 their accounts, and an account a build can't read is kept and saved back unchanged.
 
 | Source | Counts as signed in when | Never |
 |---|---|---|
-| Claude Code login | `/usr/bin/security find-generic-password -s "Claude Code-credentials"` exits 0 (attributes only, **no `-w`**; 44 means no item) | reads the token to decide |
+| Claude Code login | the `Claude Code-credentials` Keychain item holds a non-empty access token, read with `/usr/bin/security` (in the item's ACL, so no prompt; from 0.3.6). An item that is there but can't be read right now still counts | keeps or logs the token |
 | Claude app login | `config.json` has a non-empty `oauth:tokenCacheV2` **and** a `lastKnownAccountUuid`, and the Claude Code login isn't signed in to that same account (`oauthAccount.accountUuid` from `~/.claude.json`, case-insensitive), so each unique account is added once (decision 20) | touches "Claude Safe Storage"; the account shows Connect… as usual |
 | Safari session | never on first run (it needs Full Disk Access); users add it from Settings | probes Safari's cookies |
 
 On Windows the Claude Code login counts only when `.credentials.json` holds a non-empty access token
-(from 0.1.11): a signed-out file can keep its keys with an empty token. The token is checked for being
+(from 0.1.11). On both platforms a signed-out login can keep its keys with an empty token. The token is checked for being
 there, never kept or logged ([PORTING.md](PORTING.md#first-run)).
 
 The new accounts are, in this order: Personal (`P`, Claude Code) and Claude app (`C`). Nothing found

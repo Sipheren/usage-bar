@@ -17,6 +17,14 @@ public struct TokenCandidate: Sendable, CustomStringConvertible {
         return e <= now
     }
 
+    /// The OAuth scopes the cache key names (the Claude app's keys end "…:https://api.anthropic.com:user:inference
+    /// user:profile"), or nil when no key on the path names any.
+    public var scopes: [String]? { DesktopTokenParser.scopes(in: path) }
+
+    /// The usage endpoint needs `user:profile`. False only when the key names scopes without it: such a token can
+    /// only chat and gets a 403 for scope. Unknown scopes may still be tried.
+    public var mayReadUsage: Bool { scopes.map { $0.contains(DesktopTokenParser.usageScope) } ?? true }
+
     public func mentions(_ uuid: String?) -> Bool {
         guard let u = uuid?.lowercased(), !u.isEmpty else { return false }
         return uuids.contains(u)
@@ -130,6 +138,27 @@ public enum DesktopTokenParser {
     /// Orders candidates for the desktop account: a uuid match first, then the cached choice only while
     /// it is still unexpired, then the rest. An expired cached path drops to the general group, where an
     /// unexpired candidate always outranks it (so a live token never loses to an expired cached one).
+    /// The scope `/api/oauth/usage` requires ("OAuth token does not meet scope requirement user:profile").
+    public static let usageScope = "user:profile"
+
+    // An audience URL, then a colon, then space-separated scopes such as "user:inference user:profile".
+    private static let scopedKey = try! NSRegularExpression(
+        pattern: #"https?://[^:/\s]+(?:/[^:\s]*)?:([a-z_]+:[a-z_:]+(?: [a-z_]+:[a-z_:]+)*)$"#)
+
+    /// The scopes named by the last key on `path` that names any; nil when none does.
+    public static func scopes(in path: [String]) -> [String]? {
+        var found: [String]?
+        for key in path {
+            let range = NSRange(key.startIndex..., in: key)
+            if let m = scopedKey.firstMatch(in: key, range: range), let r = Range(m.range(at: 1), in: key) {
+                found = key[r].split(separator: " ").map(String.init)
+            }
+        }
+        return found
+    }
+
+    /// Orders candidates for the Claude app account. Tokens that may read usage come before chat-only ones (see
+    /// `TokenCandidate.mayReadUsage`); then the ranking below.
     public static func ordered(_ cands: [TokenCandidate], accountUuid: String?, cachedPath: String?, now: Date) -> [TokenCandidate] {
         func rank(_ c: TokenCandidate) -> Int {
             if c.mentions(accountUuid) { return 0 }
@@ -137,6 +166,7 @@ public enum DesktopTokenParser {
             return 2
         }
         return cands.sorted { a, b in
+            if a.mayReadUsage != b.mayReadUsage { return a.mayReadUsage }
             let ra = rank(a), rb = rank(b)
             if ra != rb { return ra < rb }
             let ea = a.isExpired(now: now), eb = b.isExpired(now: now)

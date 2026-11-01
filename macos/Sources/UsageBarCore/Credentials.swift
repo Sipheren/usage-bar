@@ -54,6 +54,28 @@ public enum ClaudeCodeCredentials {
         return result.0 == 0   // 44 = no such item
     }
 
+    /// First run: a Claude Code sign-in is a login that holds a token (How it works, rule 3). The token is only
+    /// checked for being there, never kept or logged; `/usr/bin/security` is in the item's ACL, so no prompt.
+    public static func holdsAToken(configDir: String = "~/.claude") async -> Bool {
+        do {
+            _ = try await read(configDir: configDir)
+            return true
+        } catch let e as CredentialError {
+            return countsAsSignIn(e)
+        } catch {
+            return false
+        }
+    }
+
+    /// Whether a login that couldn't be read still counts as signed in: an empty token, a missing item or one
+    /// that isn't a login doesn't; one that is there but can't be read right now does.
+    public static func countsAsSignIn(_ error: CredentialError) -> Bool {
+        switch error {
+        case .keychainError, .keychainDenied, .timedOut: return true
+        case .notFound, .noToken, .malformed, .unsupported, .decryptFailed: return false
+        }
+    }
+
     public static func parse(_ raw: Data) throws -> CLIToken {
         var data = raw
         while let last = data.last, last == 0x0A || last == 0x0D || last == 0x20 { data.removeLast() }
