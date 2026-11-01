@@ -91,10 +91,12 @@ public partial class App : Application
 
         if (!demo) StartLog();
         Log.Info($"start {BuildInfo.VersionLine}{(demo ? " (demo)" : "")}");
-        // Last resort: log the exception type only (messages can carry paths) and keep the tray app running.
-        DispatcherUnhandledException += (_, ex) => { Log.Info("unhandled: " + ex.Exception.GetType().Name); ex.Handled = true; };
-        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Info("unobserved: " + ex.Exception.InnerException?.GetType().Name); ex.SetObserved(); };
-        AppDomain.CurrentDomain.UnhandledException += (_, ex) => Log.Info("fatal: " + ex.ExceptionObject.GetType().Name);
+        // Last resort: log type, message and stack (home folder masked) and keep the tray app running.
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        DispatcherUnhandledException += (_, ex) => { Log.Info("unhandled: " + Log.Describe(ex.Exception, home)); ex.Handled = true; };
+        TaskScheduler.UnobservedTaskException += (_, ex) => { Log.Info("unobserved: " + Log.Describe(ex.Exception, home)); ex.SetObserved(); };
+        AppDomain.CurrentDomain.UnhandledException += (_, ex) =>
+            Log.Info("fatal: " + (ex.ExceptionObject is Exception e ? Log.Describe(e, home) : ex.ExceptionObject.GetType().Name));
         Theme.ForceDark = Arg("--theme") switch { "dark" => true, "light" => false, _ => null };
         Theme.Apply();
         try { Resources["AppIconSource"] = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/app.ico")); }

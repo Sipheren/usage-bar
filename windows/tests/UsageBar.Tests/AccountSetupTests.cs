@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using UsageBar.Core;
 
 namespace UsageBar.Tests;
@@ -123,15 +124,41 @@ public class SignInDetectorTests : IDisposable
         Assert.Equal(new FoundSignIns(), Detect());
     }
 
-    [Fact]
-    public void TheCredentialsFileCountsWithoutBeingRead()
+    // A fake login built at runtime, so the source holds no token-shaped literal.
+    static string FakeLogin(long? expiresAt = null) => new JsonObject
     {
-        // Not JSON: detection only checks that the file exists, it never parses the token.
-        File.WriteAllText(Path.Combine(ConfigDir, ".credentials.json"), "not read");
+        ["claudeAiOauth"] = new JsonObject { ["accessToken"] = "fake-" + new string('t', 40), ["expiresAt"] = expiresAt },
+    }.ToJsonString();
+    string CredentialsPath => Path.Combine(ConfigDir, ".credentials.json");
+
+    [Fact]
+    public void AClaudeCodeLoginCountsWhenItHoldsAToken()
+    {
+        File.WriteAllText(CredentialsPath, FakeLogin(4_000_000_000_000));
         File.WriteAllText(ClaudeJson, """{"oauthAccount":{"accountUuid":"00000000-0000-4000-8000-0000000000aa"}}""");
         var found = Detect();
         Assert.True(found.ClaudeCodeLogin);
         Assert.Equal("00000000-0000-4000-8000-0000000000aa", found.ClaudeCodeAccountUuid);
+    }
+
+    [Fact]
+    public void AnEmptyOrUnreadableLoginFileIsNotASignIn()
+    {
+        // The work PC's file: the keys are there, the token is empty and expiresAt is 0.
+        File.WriteAllText(CredentialsPath, """{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0,"scopes":[],"subscriptionType":"team"}}""");
+        Assert.False(Detect().ClaudeCodeLogin);
+        File.WriteAllText(CredentialsPath, "not json");
+        Assert.False(Detect().ClaudeCodeLogin);
+        File.WriteAllText(CredentialsPath, """{"other":{}}""");
+        Assert.False(Detect().ClaudeCodeLogin);
+    }
+
+    [Fact]
+    public void ALoginFileLockedMidRewriteStillCounts()
+    {
+        File.WriteAllText(CredentialsPath, FakeLogin());
+        using var held = new FileStream(CredentialsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.True(Detect().ClaudeCodeLogin);
     }
 
     [Fact]

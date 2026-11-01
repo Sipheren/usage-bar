@@ -36,6 +36,48 @@ public class DesktopCredentialTests
         Assert.Equal(4_000_000_000, ordered[0].ExpiresAt!.Value.ToUnixTimeSeconds());
     }
 
+    // The Claude app's real key shape: acct:<account>|<client>:<org>:<audience>:<space-separated scopes>.
+    static string Key(string scopes) => $"acct:{AccountUuid}|{ClientId}:{OtherUuid}:https://api.anthropic.com:{scopes}";
+
+    [Fact]
+    public void ScopesComeFromTheCacheKey()
+    {
+        var cache = new JsonObject
+        {
+            [Key("user:inference user:profile")] = new JsonObject { ["token"] = Fake('a'), ["expiresAt"] = 4_000_000_000_000 },
+            [Key("user:inference")] = new JsonObject { ["token"] = Fake('b'), ["expiresAt"] = 4_000_000_000_000 },
+            [$"{ClientId}:{AccountUuid}:user:inference"] = new JsonObject { ["token"] = Fake('c'), ["expiresAt"] = 4_000_000_000_000 },
+        };
+        var cands = DesktopTokenParser.Candidates(cache);
+        var withProfile = cands.Single(c => c.AccessToken == Fake('a'));
+        var chatOnly = cands.Single(c => c.AccessToken == Fake('b'));
+        var unnamed = cands.Single(c => c.AccessToken == Fake('c'));
+        Assert.Equal(new[] { "user:inference", "user:profile" }, withProfile.Scopes!.Order());
+        Assert.True(withProfile.MayReadUsage);
+        Assert.Equal(new[] { "user:inference" }, chatOnly.Scopes!);
+        Assert.False(chatOnly.MayReadUsage);
+        // A key that names no audience names no scopes either: unknown, so it may still be tried.
+        Assert.Null(unnamed.Scopes);
+        Assert.True(unnamed.MayReadUsage);
+    }
+
+    [Fact]
+    public void ATokenThatCanReadUsageBeatsALaterChatOnlyOne()
+    {
+        // Both belong to the app's account; the chat-only one expires later. 0.1.10 picked it and got a 403 for scope.
+        var cache = new JsonObject
+        {
+            [Key("user:inference")] = new JsonObject { ["token"] = Fake('b'), ["expiresAt"] = 4_100_000_000_000 },
+            [Key("user:inference user:file_upload user:profile")] = new JsonObject { ["token"] = Fake('a'), ["expiresAt"] = 4_000_000_000_000 },
+            [Key("user:profile")] = new JsonObject { ["token"] = Fake('d'), ["expiresAt"] = 1_000_000_000_000 },
+        };
+        var ordered = DesktopTokenParser.Ordered(DesktopTokenParser.Candidates(cache), AccountUuid, null, DateTimeOffset.UtcNow);
+        Assert.Equal(Fake('a'), ordered[0].AccessToken);
+        Assert.True(ordered[0].Mentions(AccountUuid));
+        // Expired usage-capable tokens still come before chat-only ones; chat-only ones come last.
+        Assert.Equal(new[] { Fake('a'), Fake('d'), Fake('b') }, ordered.Select(c => c.AccessToken));
+    }
+
     [Fact]
     public void FindsTokensInNestedEmbeddedJsonAndAlternateKeys()
     {

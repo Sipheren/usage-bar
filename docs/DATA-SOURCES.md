@@ -56,6 +56,15 @@ another app's files or Keychain items, and keeps tokens and cookies in memory fo
   expiry. It prefers one tied to `lastKnownAccountUuid`, then a cached choice (only while unexpired),
   then probes the unexpired candidates, latest expiry first, against `/api/oauth/profile`: the one
   whose account uuid matches wins, otherwise the first that answers 200.
+- **Scopes (Windows from 0.1.11; macOS not yet):** each cache key ends with the audience and the token's
+  scopes, `…:https://api.anthropic.com:user:inference user:profile`. The usage endpoint needs
+  `user:profile`. The app also caches chat-only tokens for the same account, often with the latest
+  expiry, and those get `403 OAuth token does not meet scope requirement user:profile`. Windows puts
+  tokens whose key names `user:profile` (or names no scopes) first and tries only those; when none can,
+  it shows the scope message without a request. The cache's own account is unchanged: this only picks
+  among the app's tokens for its signed-in account.
+- **Windows cookie lock:** while the Claude app runs, its `Cookies` database is held with no sharing, so
+  the cookie route works only while the app is closed and the token route carries the account otherwise.
 - **Profile:** after a 200 on the token, `/api/oauth/profile` is asked only when the email isn't known
   yet.
 - **Permission:** Keychain access to "Claude Safe Storage". Usage Bar never asks until you click
@@ -112,6 +121,10 @@ their accounts, and an account a build can't read is kept and saved back unchang
 | Claude Code login | `/usr/bin/security find-generic-password -s "Claude Code-credentials"` exits 0 (attributes only, **no `-w`**; 44 means no item) | reads the token to decide |
 | Claude app login | `config.json` has a non-empty `oauth:tokenCacheV2` **and** a `lastKnownAccountUuid`, and the Claude Code login isn't signed in to that same account (`oauthAccount.accountUuid` from `~/.claude.json`, case-insensitive), so each unique account is added once (decision 20) | touches "Claude Safe Storage"; the account shows Connect… as usual |
 | Safari session | never on first run (it needs Full Disk Access); users add it from Settings | probes Safari's cookies |
+
+On Windows the Claude Code login counts only when `.credentials.json` holds a non-empty access token
+(from 0.1.11): a signed-out file can keep its keys with an empty token. The token is checked for being
+there, never kept or logged ([PORTING.md](PORTING.md#first-run)).
 
 The new accounts are, in this order: Personal (`P`, Claude Code) and Claude app (`C`). Nothing found
 means no accounts, which is a normal state: the dropdown and Settings say so and offer to add one. The

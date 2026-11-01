@@ -19,6 +19,18 @@ public sealed class TokenCandidate
 
     public string PathString => string.Join(" › ", Path);
     public bool IsExpired(DateTimeOffset now) => ExpiresAt is { } e && e <= now;
+
+    /// <summary>
+    /// The OAuth scopes the cache key names (the Claude app's keys end "…:https://api.anthropic.com:user:inference
+    /// user:profile"), or null when no key on the path names any.
+    /// </summary>
+    public IReadOnlyList<string>? Scopes => DesktopTokenParser.ScopesIn(Path);
+
+    /// <summary>
+    /// The usage endpoint needs <c>user:profile</c>. False only when the key names scopes without it: such a token can
+    /// only chat and gets a 403 for scope. Unknown scopes may still be tried.
+    /// </summary>
+    public bool MayReadUsage => Scopes is not { } s || s.Contains(DesktopTokenParser.UsageScope);
     public bool Mentions(string? uuid) => !string.IsNullOrEmpty(uuid) && Uuids.Contains(uuid.ToLowerInvariant());
 
     public override string ToString() =>
@@ -51,6 +63,22 @@ public static partial class DesktopTokenParser
 
     [GeneratedRegex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
     private static partial Regex UuidRegex();
+
+    /// <summary>The scope <c>/api/oauth/usage</c> requires ("OAuth token does not meet scope requirement user:profile").</summary>
+    public const string UsageScope = "user:profile";
+
+    // An audience URL, then a colon, then space-separated scopes such as "user:inference user:profile".
+    [GeneratedRegex(@"https?://[^:/\s]+(?:/[^:\s]*)?:(?<scopes>[a-z_]+:[a-z_:]+(?: [a-z_]+:[a-z_:]+)*)$")]
+    private static partial Regex ScopedKeyRegex();
+
+    /// <summary>The scopes named by the last key on <paramref name="path"/> that names any; null when none does.</summary>
+    public static IReadOnlyList<string>? ScopesIn(IEnumerable<string> path)
+    {
+        IReadOnlyList<string>? found = null;
+        foreach (var key in path)
+            if (ScopedKeyRegex().Match(key) is { Success: true } m) found = m.Groups["scopes"].Value.Split(' ');
+        return found;
+    }
 
     /// <summary>Walks any JSON value for objects carrying an access token. Embedded JSON strings are parsed too.</summary>
     public static List<TokenCandidate> Candidates(JsonNode? json)
@@ -144,13 +172,15 @@ public static partial class DesktopTokenParser
     }
 
     /// <summary>
-    /// Orders candidates for the Claude app account: a uuid match first, then the cached choice only while it is
+    /// Orders candidates for the Claude app account. Tokens that may read usage come before chat-only ones (see
+    /// <see cref="TokenCandidate.MayReadUsage"/>). Then a uuid match first, then the cached choice only while it is
     /// unexpired, then the rest. Within a group, unexpired before expired, then the latest expiry first.
     /// </summary>
     public static List<TokenCandidate> Ordered(IEnumerable<TokenCandidate> cands, string? accountUuid, string? cachedPath, DateTimeOffset now)
     {
         int Rank(TokenCandidate c) => c.Mentions(accountUuid) ? 0 : cachedPath is not null && c.PathString == cachedPath && !c.IsExpired(now) ? 1 : 2;
-        return cands.OrderBy(Rank).ThenBy(c => c.IsExpired(now)).ThenByDescending(c => c.ExpiresAt ?? DateTimeOffset.MinValue).ToList();
+        return cands.OrderBy(c => c.MayReadUsage ? 0 : 1).ThenBy(Rank).ThenBy(c => c.IsExpired(now))
+                    .ThenByDescending(c => c.ExpiresAt ?? DateTimeOffset.MinValue).ToList();
     }
 
     /// <summary>

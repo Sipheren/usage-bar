@@ -16,6 +16,23 @@ The existing tags `v0.1.0` and `v0.2.0` are macOS releases.
   `scripts/release.sh`. Each has `INSTALL.txt` (and `Install.cmd` on Windows) at the top and installs
   with one command; the README has a Download section.
 
+## [Windows 0.1.11] - 2026-11-02
+
+### Fixed
+- Windows: a Claude app account reads usage while the Claude app is open. The app's cookie store is locked
+  then, and of the app's own tokens 0.1.10 could pick a chat-only one, which got "This sign-in can't read
+  usage (scope)". It now uses only tokens whose cache key names `user:profile`, the scope the usage
+  endpoint needs. When none can, it says so without a request.
+- Windows: first run counts a Claude Code login only when its `.credentials.json` holds a token. A
+  signed-out file with an empty token no longer adds an account that can never read usage.
+- Windows: an unexpected error is logged with its message and stack (home folder masked), not just its
+  type.
+
+### Changed
+- Docs (both platforms): SPEC "How it works", decision 21 and an AGENTS.md product rule set out how
+  accounts and sign-ins work: each account reads only its own sign-in, first start adds whatever sign-ins
+  it finds, and nothing is ever renewed.
+
 ## [macOS 0.3.4] - 2026-10-30
 
 ### Fixed

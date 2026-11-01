@@ -152,7 +152,8 @@ public class ClaudeAccountInfoPathTests
         Directory.CreateDirectory(app);
         try
         {
-            File.WriteAllText(Path.Combine(cfg, ".credentials.json"), "x");
+            // A login counts only when it holds a token (0.1.11); this one is fake.
+            File.WriteAllText(Path.Combine(cfg, ".credentials.json"), $$$"""{"claudeAiOauth":{"accessToken":"{{{"fake-" + new string('t', 40)}}}"}}""");
             File.WriteAllText(Path.Combine(cfg, ".claude.json"), """{"oauthAccount":{"accountUuid":"00000000-0000-4000-8000-0000000000aa"}}""");
             File.WriteAllText(Path.Combine(app, "config.json"), """{"oauth:tokenCacheV2":"djEw","lastKnownAccountUuid":"00000000-0000-4000-8000-0000000000aa"}""");
             var found = SignInDetector.Detect(cfg, Paths.ClaudeAccountInfo(cfg, cfg), app);
@@ -302,5 +303,32 @@ public class SqliteUriTests
     public void EverySegmentIsEncodedButTheDrive()
     {
         Assert.Equal("file:///D:/Data/a%20b/50%25/x%23y/q%3F/Cookies", ChromiumWin.SqliteFileUri(@"D:\Data\a b\50%\x#y\q?\Cookies"));
+    }
+}
+
+/// <summary>The last-resort crash log: enough to find the bug, without the user's home folder.</summary>
+public class CrashLogTests
+{
+    [Fact]
+    public void DescribesTypeMessageAndStackWithTheHomeFolderMasked()
+    {
+        // Built at runtime so the source holds no home-folder path for the secret scan to flag.
+        var home = Path.Combine(@"C:\", "Users", "someone");
+        var slashed = home.Replace('\\', '/').ToUpperInvariant();
+        Exception caught;
+        try { throw new InvalidOperationException($@"Bad state in {home}\AppData\x.json and {slashed}/y"); }
+        catch (InvalidOperationException e) { caught = e; }
+        var line = Log.Describe(caught, home);
+        Assert.StartsWith(@"System.InvalidOperationException: Bad state in %USERPROFILE%\AppData\x.json and %USERPROFILE%/y", line);
+        Assert.Contains(nameof(DescribesTypeMessageAndStackWithTheHomeFolderMasked), line);
+        Assert.DoesNotContain("someone", line, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("\n", line);
+    }
+
+    [Fact]
+    public void IncludesTheInnerException()
+    {
+        var e = new InvalidOperationException("outer", new ArgumentException("inner"));
+        Assert.Contains("ArgumentException: inner", Log.Describe(e, Path.Combine(@"C:\", "Users", "someone")));
     }
 }
