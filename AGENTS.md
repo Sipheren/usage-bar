@@ -39,6 +39,11 @@ and assets stay outside the platform folders.
 - **Bars** is the default label style; **dropdown A** (all accounts) is the default layout.
 - **One or more accounts, up to one per sign-in source.** A first run adds only the sign-ins it finds
   (none is a valid state); saved settings are never given, or stripped of, accounts (decision 16).
+- **Each account reads only its own sign-in** (decision 21). The accounts are the ones set up: first
+  start adds whatever sign-ins it finds, Add Account adds more. An account's usage comes only from the
+  sign-in source it is set to, never from another sign-in, app or file; if that can't be read, the
+  account says why. Read [docs/SPEC.md, How it works](docs/SPEC.md#how-it-works) before changing
+  accounts, sign-ins or fetching.
 - The tray and menu bar spark comes from `design/spark/ClaudeSpark.svg` (macOS draws the same shape
   from `macos/Sources/UsageBar/ClaudeSparkPath.swift`). The app icon source is `design/icon/`.
 - Respect `docs/DECISIONS.md`. Changing a decision needs the maintainer's say-so; record it as a new

@@ -1,8 +1,8 @@
 namespace UsageBar.Core;
 
 /// <summary>
-/// What a first launch found signed in on this PC (decision 16). Gathered without reading a secret or calling DPAPI:
-/// whether Claude Code's credentials file exists, <c>~/.claude.json</c>, and the Claude app's config.json.
+/// What a first launch found signed in on this PC (decision 16). Gathered without calling DPAPI: whether Claude
+/// Code's login file holds a token (checked, never kept or logged), <c>~/.claude.json</c>, and the Claude app's config.json.
 /// </summary>
 public sealed record FoundSignIns(bool ClaudeCodeLogin = false, string? ClaudeCodeAccountUuid = null,
                                   bool ClaudeAppHasTokenCache = false, string? ClaudeAppAccountUuid = null)
@@ -33,14 +33,25 @@ public static class SignInDetector
 
     public static FoundSignIns Detect(string claudeConfigDir, string claudeJsonPath, string claudeAppDir)
     {
-        // The credentials file's presence is the sign-in; its token is never read here.
-        var login = File.Exists(Path.Combine(claudeConfigDir, ".credentials.json"));
+        var login = HoldsAToken(claudeConfigDir);
         var cli = ClaudeCodeAccountInfo.Read(claudeJsonPath);
         DesktopConfig? app = null;
         try { app = DesktopConfig.Parse(Paths.ReadShared(Path.Combine(claudeAppDir, "config.json"))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or CredentialException or ArgumentException) { }
         return new FoundSignIns(login, cli?.AccountUuid,
                                 app?.EncryptedCaches.Any(c => c.Key == "oauth:tokenCacheV2") ?? false, app?.LastKnownAccountUuid);
+    }
+
+    /// <summary>
+    /// A Claude Code sign-in is a login file that holds a token: an empty token (a signed-out file keeps its keys) or a
+    /// file that isn't a login doesn't count. The token is only checked for being there, never kept or logged. A file
+    /// locked while Claude Code rewrites it still counts.
+    /// </summary>
+    static bool HoldsAToken(string claudeConfigDir)
+    {
+        if (!File.Exists(Path.Combine(claudeConfigDir, ClaudeCodeCredentials.FileName))) return false;
+        try { _ = ClaudeCodeCredentials.Read(claudeConfigDir); return true; }
+        catch (CredentialException e) { return e.Error == CredentialError.Denied; }
     }
 }
 

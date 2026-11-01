@@ -12,6 +12,37 @@ popover-style card, a pace marker on every bar, and a colour per account: clay `
 (Claude Code), blue `#3E7CC4` for Work (Safari) and violet `#8E6AC8` for the Claude app account. Badges
 use `#B4532F` and `#2563A8` for the first two, otherwise the account colour at 80% brightness.
 
+## How it works
+
+The maintainer's rules for what the app does (decision 21). Every platform follows them; the sections
+below give the details.
+
+1. **The job.** Check each account's usage and show it. When it can't get usage, say so plainly, with the
+   reason. Nothing else.
+2. **The accounts are the ones set up.** One, two, three or more: whatever first start found, plus
+   whatever was added in Settings > Accounts > Add Account (pick the sign-in source). Up to one per
+   sign-in source.
+3. **First start adds what it finds.** It checks every place a Claude sign-in can be on the computer and
+   adds an account for each one it finds, with no prompt. It is not looking for a set number. The same
+   Claude account signed in twice is added once (decision 20). A sign-in counts only if it holds a
+   token; an empty login file is not a sign-in. Nothing found means no accounts.
+4. **Each account reads only its own sign-in.** The sign-in source an account is set to is the only place
+   its usage comes from. Sources are not interchangeable: if that sign-in can't be read, the account
+   shows why, and the app never fetches that account's usage through a different sign-in, app or file.
+5. **Inside its own sign-in, use what works.** One sign-in can hold more than one credential. The Claude
+   app keeps a claude.ai cookie (in `Cookies`) and several tokens for its signed-in account (in its
+   `config.json`); the account uses whichever of those can read usage. On Windows the `Cookies` file is
+   locked while the Claude app runs, so the token is used then, and it must be the one allowed to read
+   usage (`user:profile`). That is still the Claude app's own sign-in.
+6. **Read-only; never renews.** The app never refreshes, writes or renews another app's tokens, cookies
+   or files. Each account is a separate login, so the app can't run one app to renew another's token.
+   When a token is past its expiry, the account keeps its last numbers and says "Usage may be stale: old
+   token · read more", with the explanation behind it.
+
+**Not built yet on macOS:** the Claude app account picking the token allowed to read usage (it can pick a
+chat-only token and get a 403 for scope; Windows does this from 0.1.11), and first run still counts the
+Claude Code Keychain item by its presence.
+
 ## Accounts
 
 Each account has an id, a name, a tag of one or two characters, a colour, a "show in menu bar" switch,

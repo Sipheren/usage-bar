@@ -63,16 +63,25 @@ internal sealed class DesktopSource(HttpClient http) : IDesktopFetcher
 
         var accountUuid = config.LastKnownAccountUuid;
         var cachedPath = accountUuid is not null && ctx.CachedChoice.TryGetValue(accountUuid, out var p) ? p : null;
-        var ordered = DesktopTokenParser.Ordered(candidates, accountUuid, cachedPath, now);
-        Log.Info($"desktop: {candidates.Count} token candidates");
+        // Only tokens allowed to read usage (user:profile, or scopes the key doesn't name). The app also caches
+        // chat-only tokens, often with the latest expiry; those get a 403 for scope (0.1.10 picked one).
+        var usable = DesktopTokenParser.Ordered(candidates, accountUuid, cachedPath, now).Where(c => c.MayReadUsage).ToList();
+        Log.Info($"desktop: {candidates.Count} token candidates, {usable.Count} can read usage; scopes: " +
+                 string.Join("; ", candidates.Select(c => c.Scopes is { } s ? string.Join(" ", s) : "not named")));
+        if (candidates.Count > 0 && usable.Count == 0)
+        {
+            Log.Info("desktop: no Claude app token is allowed to read usage");
+            report.Issue = cookieIssue ?? AccountIssue.Scope;
+            return report;
+        }
 
         TokenCandidate? chosen;
         // A candidate tied to the account uuid, or an unexpired cached path; otherwise ask each token's profile.
-        if (ordered.FirstOrDefault() is { } first && first.Mentions(accountUuid)) chosen = first;
-        else if (ordered.FirstOrDefault() is { } f2 && !f2.IsExpired(now) && cachedPath == f2.PathString) chosen = f2;
-        else (chosen, _) = await DesktopTokenParser.ProbeAsync(ordered.Where(c => !c.IsExpired(now)), accountUuid,
+        if (usable.FirstOrDefault() is { } first && first.Mentions(accountUuid)) chosen = first;
+        else if (usable.FirstOrDefault() is { } f2 && !f2.IsExpired(now) && cachedPath == f2.PathString) chosen = f2;
+        else (chosen, _) = await DesktopTokenParser.ProbeAsync(usable.Where(c => !c.IsExpired(now)), accountUuid,
                                                                 t => api.FetchProfileAsync(t, ct));
-        if (chosen is null && ordered.Count == 1 && ordered[0].IsExpired(now)) chosen = ordered[0];
+        if (chosen is null && usable.Count == 1 && usable[0].IsExpired(now)) chosen = usable[0];
 
         if (chosen is not null)
         {

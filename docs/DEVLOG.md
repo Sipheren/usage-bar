@@ -1,5 +1,26 @@
 # Devlog
 
+## 2026-11-02 (Windows 0.1.11; docs for both platforms)
+
+- SPEC "How it works", decision 21 and a product rule in AGENTS.md: the maintainer's rules for accounts
+  and sign-ins, written out after a work-PC fix plan treated sign-ins as interchangeable. Each account
+  reads only its own sign-in; first start adds whatever sign-ins it finds; nothing is ever renewed.
+- A work PC showed "This sign-in can't read usage (scope)" for its Claude app account. Reproduced here: the
+  Store build locks `Network\Cookies` while running, and the token route took the latest-expiring token
+  for the account, which was chat-only (`user:inference`): 403 "does not meet scope requirement
+  user:profile". A `user:profile` token from the same cache returned 200, and its profile is the app's own
+  account and organization. `TokenCandidate.Scopes` / `MayReadUsage` read the scopes from the cache key;
+  `Ordered` puts usable tokens first and `DesktopSource` tries only those.
+- First run: `SignInDetector` counts the Claude Code login only when `.credentials.json` holds a token
+  (the work PC's file had an empty one). Crash handlers log `Log.Describe` (type, message, stack, home
+  folder masked). 7 new tests, replacing one, and one updated (238 with fixtures).
+- Live, installed 0.1.11 with a temporary Claude app account (settings restored afterwards): `cookie store
+  not readable`, `9 token candidates, 7 can read usage`, `fetch ClaudeDesktop: ok, HTTP 200, 3 limits,
+  route token`.
+- Still open for the work PC: its Claude Code login file has an empty token, so that account can't be read
+  until we know where its Claude Code keeps the token. The InvalidOperationException there is now logged
+  in full for the next time.
+
 ## 2026-11-01 (macOS 0.3.5)
 
 - Ported Windows 0.1.10: an old Claude Code token reads "Usage may be stale: old token · read more", with

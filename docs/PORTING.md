@@ -54,9 +54,18 @@ it on a Windows machine yet. Confirm every unverified item before relying on it,
   - the cache's keys look like `acct:<account uuid>|<uuid>:<organization uuid>:https://api.anthropic.com:<scopes>`,
     each holding `token`, `refreshToken` and `expiresAt` (milliseconds), so the parser matches the account
     uuid in the key, as on macOS.
-- **Unverified:** a real fetch through the Claude app's routes (cookie first since Windows 0.1.6). The test
-  machine has no Claude app account: its Claude app is signed in to the Claude Code account, so the first run
-  doesn't add one. The decision of which cookie results stand and the token choice are covered by tests.
+  - the Store build (4.4212) keeps `Network\Cookies` open with no sharing while it runs: even
+    `FileShare.ReadWrite | Delete` gets "being used by another process", so SQLite can't open it. The
+    cookie route works only while the Claude app is closed (2026-11-02);
+  - every key in the cache belongs to the app's signed-in account, but the tokens differ by scope: some are
+    chat-only (`user:inference`, `user:inference user:office`), often with the latest expiry, and get
+    `403 OAuth token does not meet scope requirement user:profile` from the usage endpoint. One with
+    `user:profile` returns 200, and `/api/oauth/profile` names the app's own account and organization
+    (checked 2026-11-02). From 0.1.11 the token route uses only tokens whose key names `user:profile`.
+  - a real fetch with the app open (0.1.11, 2026-11-02): `cookie store not readable`, 9 candidates, 7
+    that can read usage, then `fetch ClaudeDesktop: ok, HTTP 200, 3 limits, route token`.
+- **Unverified:** the cookie route in a real fetch (it needs the Claude app closed). The decision of which
+  cookie results stand is covered by tests.
 - DPAPI decrypts silently for the same Windows user, so there is no prompt like macOS's Keychain
   "Always Allow". Keep the Connect… step anyway (decision 12): the app shouldn't read another app's
   sign-in until the user asks it to.
@@ -81,7 +90,9 @@ Follow [DATA-SOURCES.md](DATA-SOURCES.md#first-run-detection): one or more accou
 sign-in source, and a first run adds only the sign-ins it finds, with no prompt and nothing decrypted.
 Zero accounts is a normal state. On Windows:
 
-- Claude Code: the `.credentials.json` above exists. Don't parse the token to decide.
+- Claude Code: the `.credentials.json` above holds a non-empty `claudeAiOauth.accessToken` (from 0.1.11;
+  a signed-out file can keep its keys with an empty token and `expiresAt` 0). The token is only checked
+  for being there, never kept or logged. A file locked mid-rewrite still counts.
 - Claude app: its `config.json` has a non-empty `oauth:tokenCacheV2` and a `lastKnownAccountUuid`, and
   the Claude Code login (when it exists) isn't that same account, `oauthAccount.accountUuid` in
   `%USERPROFILE%\.claude.json` (decision 20, from 0.1.9). Don't call DPAPI for this check.

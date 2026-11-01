@@ -204,3 +204,15 @@ to the same account (its `lastKnownAccountUuid` is `oauthAccount.accountUuid`, i
 The maintainer's call, 2026-10-30.
 **Consequence.** With Claude Code signed out, a Claude app on that account becomes the one account.
 Both platforms follow this from Windows 0.1.9 and macOS 0.3.4.
+
+## 21. How the app works: each account reads only its own sign-in
+
+**Context.** A fix plan for a work PC's Claude app account (2026-11-02) treated sign-ins as
+interchangeable and proposed reading an account's usage through another sign-in.
+**Decision.** The maintainer's rules, written out in [SPEC.md](SPEC.md#how-it-works): the app checks
+each account's usage and shows it, or says plainly why it can't. The accounts are the ones set up: first
+start adds whatever sign-ins it finds, and Add Account adds more. Each account reads only the sign-in
+source it is set to, never another; within that sign-in it uses whichever of its own credentials can read
+usage. It never renews anything. The maintainer's call, 2026-11-02.
+**Consequence.** A fix for an account that can't be read stays inside that account's own sign-in. If
+the sign-in can't give usage, the account says so.
