@@ -23,7 +23,7 @@ public enum AccountIssue: Equatable, Sendable {
 
     public func message(timeZone: TimeZone) -> String {
         switch self {
-        case .expiredCLI: return "Claude Code login expired — run `claude` once"
+        case .expiredCLI: return "Usage may be stale: old token"
         case .expiredDesktop: return "Open the Claude app to refresh its sign-in"
         case .keychainDenied: return "Allow Usage Bar to read Claude Safe Storage"
         case .notConnected: return "Allow Usage Bar to read Claude Safe Storage"
@@ -38,6 +38,15 @@ public enum AccountIssue: Equatable, Sendable {
             return "Rate limited — retrying after \(Formatters.clockTime(until, timeZone: timeZone))"
         case .unsupported(let s): return s
         }
+    }
+
+    /// The longer explanation behind "read more", for the issues that have one.
+    public var detail: String? {
+        guard self == .expiredCLI else { return nil }
+        return "Claude Code's sign-in token lasts about 8 hours, and Claude Code renews it only while you use it. "
+            + "Usage Bar only reads that token and never renews it, so after about 8 hours without Claude Code it "
+            + "can't check usage and the numbers shown are from the last check. Use Claude Code (run `claude`, or "
+            + "send it any prompt) and the numbers update at the next check."
     }
 
     /// Issues that mean the shown values are old.

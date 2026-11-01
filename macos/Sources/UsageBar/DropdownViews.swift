@@ -101,6 +101,33 @@ struct RefreshButton: View {
     }
 }
 
+/// A note with an optional explanation behind it ("read more"): hovering shows it as help, clicking opens
+/// it in a popover. Without a detail it is plain text.
+struct DetailNote: View {
+    let text: String
+    let detail: String?
+    @State private var showing = false
+
+    var body: some View {
+        if let detail {
+            Text(text)
+                .help(detail)
+                .contentShape(Rectangle())
+                .onTapGesture { showing.toggle() }
+                .popover(isPresented: $showing, arrowEdge: .bottom) {
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 300, alignment: .leading)
+                        .padding(12)
+                }
+        } else {
+            Text(text)
+        }
+    }
+}
+
 struct IssueLine: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.colorScheme) private var scheme
@@ -108,7 +135,7 @@ struct IssueLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(issue.message)
+            DetailNote(text: issue.message + (issue.detail == nil ? "" : " · read more"), detail: issue.detail)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Palette.issue(scheme))
                 .fixedSize(horizontal: false, vertical: true)
@@ -262,7 +289,8 @@ struct AccountSectionA: View {
                     Text(Formatters.updatedAgo(st.lastSuccess, now: store.now))
                         .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     if let note = pres.headerNote {
-                        Text(note).font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                        DetailNote(text: note, detail: pres.headerNoteDetail)
+                            .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     }
                 }
                 Spacer()
@@ -364,7 +392,8 @@ struct AccountDetailB: View {
                     Text(Formatters.updatedAgo(st.lastSuccess, now: store.now))
                         .font(.system(size: 12)).foregroundStyle(Palette.secondary)
                     if let note = pres.headerNote {
-                        Text(note).font(.system(size: 11)).foregroundStyle(Palette.secondary)
+                        DetailNote(text: note, detail: pres.headerNoteDetail)
+                            .font(.system(size: 11)).foregroundStyle(Palette.secondary)
                     }
                 }
                 Spacer()

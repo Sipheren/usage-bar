@@ -310,6 +310,39 @@ final class RateLimitPresentationTests: XCTestCase {
         let waiting = AccountPresentation(issue: .rateLimited(until: until), hasData: true, nextCheck: until, timeZone: utc)
         XCTAssertEqual(waiting.headerNote, "Rate limited · next check\(nb)6:40\(nb)am")
     }
+
+    func testAnOldClaudeCodeTokenKeepsTheNumbersAndExplainsOnRequest() {
+        // Claude Code renews its token only while it is used; Usage Bar only reads it.
+        let p = AccountPresentation(issue: .expiredCLI, hasData: true, timeZone: utc)
+        XCTAssertEqual(p.headerNote, "Usage may be stale: old token · read more")
+        XCTAssertTrue(p.headerNoteDetail?.contains("8 hours") ?? false)
+        XCTAssertTrue(p.headerNoteDetail?.contains("claude") ?? false)
+        XCTAssertNil(p.inlineIssue)
+        XCTAssertFalse(p.greysValues)
+        // It wins over a skipped Refresh Now note: the token is why nothing updates.
+        XCTAssertEqual(AccountPresentation(issue: .expiredCLI, hasData: true, nextCheck: until, timeZone: utc).headerNote,
+                       "Usage may be stale: old token · read more")
+    }
+
+    func testAnOldClaudeCodeTokenWithoutNumbersShowsTheSameNoteInline() {
+        let p = AccountPresentation(issue: .expiredCLI, hasData: false, timeZone: utc)
+        XCTAssertNil(p.headerNote)
+        XCTAssertEqual(p.inlineIssue, .expiredCLI)
+        XCTAssertNotNil(AccountIssue.expiredCLI.detail)
+    }
+
+    func testOnlyTheClaudeCodeTokenHasTheExplanation() {
+        XCTAssertNil(AccountIssue.expiredDesktop.detail)
+        XCTAssertNil(AccountIssue.scope.detail)
+        XCTAssertNil(AccountIssue.network("offline").detail)
+        XCTAssertNil(AccountPresentation(issue: .rateLimited(until: until), hasData: true, timeZone: utc).headerNoteDetail)
+    }
+
+    func testIssueMessages() {
+        XCTAssertEqual(AccountIssue.expiredCLI.message(timeZone: utc), "Usage may be stale: old token")
+        XCTAssertEqual(AccountIssue.scope.message(timeZone: utc), "This sign-in can't read usage (scope)")
+        XCTAssertEqual(AccountIssue.http(500).message(timeZone: utc), "Usage request failed (HTTP 500)")
+    }
 }
 
 final class NextCheckTests: XCTestCase {
