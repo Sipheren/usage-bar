@@ -1,7 +1,7 @@
 import Foundation
 
-/// What a first launch found signed in on this Mac. The app gathers it without reading any secret: a
-/// metadata-only Keychain lookup for Claude Code, and the Claude app's config.json. Safari is never
+/// What a first launch found signed in on this Mac, gathered without a prompt: whether the Claude Code login
+/// holds a token (checked, never kept), and the Claude app's config.json. Safari is never
 /// probed (it needs Full Disk Access); users add it from Settings.
 public struct FoundSignIns: Equatable, Sendable {
     /// Claude Code's Keychain item exists.

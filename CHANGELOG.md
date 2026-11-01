@@ -16,6 +16,16 @@ The existing tags `v0.1.0` and `v0.2.0` are macOS releases.
   `scripts/release.sh`. Each has `INSTALL.txt` (and `Install.cmd` on Windows) at the top and installs
   with one command; the README has a Download section.
 
+## [macOS 0.3.6] - 2026-11-02
+
+### Fixed
+- macOS: the Claude app account uses only the app's tokens allowed to read usage (the cache key names
+  `user:profile`, or names no scopes). The app also caches chat-only tokens for the same account, often
+  with the latest expiry; when the cookie route failed, 0.3.5 could pick one and show "This sign-in can't
+  read usage (scope)". It is still the Claude app's own sign-in (How it works, rule 5).
+- macOS: first run counts the Claude Code login only when its Keychain item holds a token, not just because
+  the item exists (How it works, rule 3). The token is checked for being there, never kept or logged.
+
 ## [Windows 0.1.11] - 2026-11-02
 
 ### Fixed

@@ -47,6 +47,44 @@ final class DesktopCredentialTests: XCTestCase {
         XCTAssertEqual(try ChromiumCrypto.stripPKCS7(good).count, 12)
     }
 
+    /// The Claude app's real key shape: acct:<account>|<client>:<org>:<audience>:<space-separated scopes>.
+    func key(_ scopes: String) -> String { "acct:\(accountUuid)|\(clientId):\(otherUuid):https://api.anthropic.com:\(scopes)" }
+
+    func testScopesComeFromTheCacheKey() {
+        let later = 4_000_000_000_000.0
+        let cache: [String: Any] = [
+            key("user:inference user:profile"): ["accessToken": fake("a"), "expiresAt": later],
+            key("user:inference"): ["accessToken": fake("b"), "expiresAt": later],
+            "\(clientId):\(accountUuid):user:inference": ["accessToken": fake("c"), "expiresAt": later],
+        ]
+        let cands = DesktopTokenParser.candidates(in: cache)
+        let withProfile = cands.first { $0.accessToken == fake("a") }!
+        let chatOnly = cands.first { $0.accessToken == fake("b") }!
+        let unnamed = cands.first { $0.accessToken == fake("c") }!
+        XCTAssertEqual(withProfile.scopes?.sorted(), ["user:inference", "user:profile"])
+        XCTAssertTrue(withProfile.mayReadUsage)
+        XCTAssertEqual(chatOnly.scopes, ["user:inference"])
+        XCTAssertFalse(chatOnly.mayReadUsage)
+        // A key that names no audience names no scopes either: unknown, so it may still be tried.
+        XCTAssertNil(unnamed.scopes)
+        XCTAssertTrue(unnamed.mayReadUsage)
+    }
+
+    func testATokenThatCanReadUsageBeatsALaterChatOnlyOne() {
+        // Both belong to the app's account; the chat-only one expires later and would get a 403 for scope.
+        let cache: [String: Any] = [
+            key("user:inference"): ["accessToken": fake("b"), "expiresAt": 4_100_000_000_000.0],
+            key("user:inference user:file_upload user:profile"): ["accessToken": fake("a"), "expiresAt": 4_000_000_000_000.0],
+            key("user:profile"): ["accessToken": fake("d"), "expiresAt": 1_000_000_000_000.0],
+        ]
+        let ordered = DesktopTokenParser.ordered(DesktopTokenParser.candidates(in: cache), accountUuid: accountUuid,
+                                                 cachedPath: nil, now: Date())
+        XCTAssertEqual(ordered.first?.accessToken, fake("a"))
+        XCTAssertTrue(ordered.first!.mentions(accountUuid))
+        // Expired usage-capable tokens still come before chat-only ones; chat-only ones come last.
+        XCTAssertEqual(ordered.map(\.accessToken), [fake("a"), fake("d"), fake("b")])
+    }
+
     func pathString(of cands: [TokenCandidate], firstKey: String) -> String {
         cands.first { $0.path.first == firstKey }!.pathString
     }

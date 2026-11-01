@@ -1,5 +1,15 @@
 # Devlog
 
+## 2026-11-02 (macOS 0.3.6)
+
+- Ported Windows 0.1.11's two account fixes, so macOS follows How it works rules 3 and 5:
+  `TokenCandidate.scopes` / `mayReadUsage`, `DesktopTokenParser.ordered` puts usable tokens first, and the
+  Claude app route tries only those (none usable: the scope issue without a request). First run uses
+  `ClaudeCodeCredentials.holdsAToken()`. 3 new tests (209).
+- This Mac's real Claude app cache (masked `--dump-desktop-shape`) has the same key format, including
+  chat-only `user:inference` and `user:inference user:office` tokens. Here the cookie route answers first,
+  so the token route isn't exercised live on this Mac; it is covered by tests.
+
 ## 2026-11-02 (Windows 0.1.11; docs for both platforms)
 
 - SPEC "How it works", decision 21 and a product rule in AGENTS.md: the maintainer's rules for accounts

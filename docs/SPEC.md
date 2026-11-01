@@ -39,10 +39,6 @@ below give the details.
    When a token is past its expiry, the account keeps its last numbers and says "Usage may be stale: old
    token · read more", with the explanation behind it.
 
-**Not built yet on macOS:** the Claude app account picking the token allowed to read usage (it can pick a
-chat-only token and get a 403 for scope; Windows does this from 0.1.11), and first run still counts the
-Claude Code Keychain item by its presence.
-
 ## Accounts
 
 Each account has an id, a name, a tag of one or two characters, a colour, a "show in menu bar" switch,
@@ -174,7 +170,7 @@ title follows the tab; position remembered.
   the email or organization, or the problem with its action button), show in menu bar, Remove
   Account… with confirmation. Add Account at the bottom. With no accounts: "No accounts", a line saying
   no Claude sign-in was found, and Add Account.
-- **About.** Icon, name, version ("Version 0.3.5 (build N · hash)"), build date, signing identity,
+- **About.** Icon, name, version ("Version 0.3.6 (build N · hash)"), build date, signing identity,
   data sources, project folder (the repository root) with Show in Finder, and the authorship and
   licence lines.
 

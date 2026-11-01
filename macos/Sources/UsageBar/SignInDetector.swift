@@ -2,11 +2,11 @@ import Foundation
 import UsageBarCore
 
 /// First launch only: finds which sign-ins exist so the fresh settings hold just those accounts.
-/// Reads no secret and shows no prompt: the Claude Code Keychain item by its attributes, `~/.claude.json`,
+/// Shows no prompt: whether the Claude Code login holds a token (checked, never kept), `~/.claude.json`,
 /// and the Claude app's config.json. Never touches Claude Safe Storage or Safari's cookies.
 enum SignInDetector {
     static func detect() async -> FoundSignIns {
-        let cliItem = await ClaudeCodeCredentials.itemExists()
+        let cliItem = await ClaudeCodeCredentials.holdsAToken()
         let cli = ClaudeCodeAccountInfo.read()
         let config = try? DesktopCredentialReader().readConfig()
         let found = FoundSignIns(claudeCodeLogin: cliItem, claudeCodeAccountUuid: cli?.accountUuid,
