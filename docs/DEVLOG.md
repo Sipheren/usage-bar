@@ -1,5 +1,14 @@
 # Devlog
 
+## 2026-11-01 (macOS 0.3.5)
+
+- Ported Windows 0.1.10: an old Claude Code token reads "Usage may be stale: old token · read more", with
+  the explanation in `AccountIssue.detail` and `AccountPresentation.headerNoteDetail`. In the dropdown,
+  hover shows it as help and a click opens it in a popover (`DetailNote`). 4 new tests (206).
+- Checked in a temporary demo build (not committed): the header note with numbers, the inline note
+  without, and the popover's text. The hover help and the click itself were not driven, since that needs
+  the real mouse.
+
 ## 2026-11-01 (Windows 0.1.10)
 
 - The flyout said "Claude Code login expired" overnight while Claude Code was signed in. The log showed

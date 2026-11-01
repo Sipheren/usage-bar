@@ -139,6 +139,8 @@ public struct FetchBackoff: Codable, Equatable, Sendable {
 
 public struct AccountPresentation: Equatable {
     public var headerNote: String?
+    /// The explanation shown on hover or click of the header note ("read more"), when it has one.
+    public var headerNoteDetail: String?
     public var inlineIssue: AccountIssue?
     public var greysValues: Bool
     /// A 429 with numbers already on screen is a pause, not an error: keep the numbers as they are and
@@ -148,6 +150,12 @@ public struct AccountPresentation: Equatable {
     public init(issue: AccountIssue?, hasData: Bool, nextCheck: Date? = nil, timeZone: TimeZone = .current) {
         if case .rateLimited(let until)? = issue, hasData {
             headerNote = "Rate limited · next check" + AccountPresentation.nbsp + AccountPresentation.time(until, timeZone)
+            inlineIssue = nil
+            greysValues = false
+        } else if issue == .expiredCLI, hasData {
+            // Claude Code's token lapsed: keep the last numbers and say why they may be old.
+            headerNote = AccountIssue.expiredCLI.message(timeZone: timeZone) + " · read more"
+            headerNoteDetail = AccountIssue.expiredCLI.detail
             inlineIssue = nil
             greysValues = false
         } else {
