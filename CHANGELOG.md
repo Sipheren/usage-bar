@@ -16,6 +16,17 @@ The existing tags `v0.1.0` and `v0.2.0` are macOS releases.
   `scripts/release.sh`. Each has `INSTALL.txt` (and `Install.cmd` on Windows) at the top and installs
   with one command; the README has a Download section.
 
+## [macOS 0.3.7] - 2026-12-15
+
+### Fixed
+- macOS: the dropdown could open pinned to the right edge of a large or second display instead of under
+  the menu bar icon. Opening the menu starts a refresh; when new numbers arrived while it was open, the
+  icon's label changed width and macOS rebuilt the icon, so the open menu lost its anchor. The label now
+  waits until the menu closes.
+- macOS: each time the menu opens, the log records the screen, the icon's frame and the menu's frame
+  (`log show --predicate 'subsystem == "com.sipheren.usagebar" AND category == "ui"'`), so a menu that
+  still opens away from its icon can be traced.
+
 ## [macOS 0.3.6] - 2026-11-02
 
 ### Fixed

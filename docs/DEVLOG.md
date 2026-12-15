@@ -1,5 +1,15 @@
 # Devlog
 
+## 2026-12-15 (macOS 0.3.7)
+
+- Reported: on a larger dual-display setup at work, the dropdown sometimes opened pinned to the right edge
+  of the screen. Not reproduced on the single 3840-point display at home: opened from `--open-menu` it sat
+  under the icon. The likely cause in the code: `menuWillOpen` starts a refresh, and a label change while
+  the menu is open changes the variable-length item's width, so AppKit rebuilds the item under the open
+  menu. `StatusController` now holds the label image while the menu is open and applies it on close.
+- Not proven to be the cause. The new `menu opening` / `menu open` log lines (screen, icon frame, menu frame)
+  will show it if it happens again.
+
 ## 2026-11-02 (macOS 0.3.6)
 
 - Ported Windows 0.1.11's two account fixes, so macOS follows How it works rules 3 and 5:
