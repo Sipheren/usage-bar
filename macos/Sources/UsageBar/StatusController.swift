@@ -29,6 +29,9 @@ final class StatusController: NSObject, NSMenuDelegate {
     private var updateScheduled = false
     private var closeMenuToken: Int32 = 0
     private var closeMenuPoll: Timer?
+    /// While the menu is open the label image is held: a new image changes the item's width and makes AppKit
+    /// rebuild it, and the open menu then loses its anchor and is pushed to the edge of the screen.
+    private var menuIsOpen = false
 
     init(store: AppStore) {
         self.store = store
@@ -109,7 +112,7 @@ final class StatusController: NSObject, NSMenuDelegate {
     /// new image makes AppKit rebuild the status item, which fires that observation again (a redraw loop
     /// that held a CPU core busy).
     private func updateStatusImage(force: Bool) {
-        guard let button = statusItem.button else { return }
+        guard let button = statusItem.button, !menuIsOpen else { return }
         let model = store.menuBarModel()
         guard force || model != lastModel else { return }
         lastModel = model
@@ -121,7 +124,8 @@ final class StatusController: NSObject, NSMenuDelegate {
     // MARK: NSMenuDelegate
 
     func menuWillOpen(_ menu: NSMenu) {
-        Log.ui.debug("menu opened")
+        menuIsOpen = true
+        logMenuPlacement("opening")
         store.menuWillOpen()
         resizeHostingView()
         var changed: Int32 = 0
@@ -136,11 +140,32 @@ final class StatusController: NSObject, NSMenuDelegate {
         }
         RunLoop.main.add(poll, forMode: .common)
         closeMenuPoll = poll
+        // The menu's window exists once it is on screen: log where it landed.
+        let placed = Timer(timeInterval: 0.3, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.logMenuPlacement("open") }
+        }
+        RunLoop.main.add(placed, forMode: .common)
     }
 
     func menuDidClose(_ menu: NSMenu) {
         closeMenuPoll?.invalidate()
         closeMenuPoll = nil
+        menuIsOpen = false
+        updateStatusImage(force: false)   // apply any label change held while the menu was open
+    }
+
+    /// Logs the screen, the icon's frame and the menu's frame (screen points), to find a menu that opens away
+    /// from its icon. Frames only, nothing personal.
+    private func logMenuPlacement(_ stage: String) {
+        func r(_ f: NSRect?) -> String {
+            guard let f else { return "none" }
+            return "\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))"
+        }
+        let iconWindow = statusItem.button?.window
+        let screen = iconWindow?.screen
+        let menuWindow = hosting.window
+        let screens = NSScreen.screens.map { "\($0.localizedName) \(r($0.frame))" }.joined(separator: "; ")
+        Log.ui.notice("menu \(stage, privacy: .public): icon \(r(iconWindow?.frame), privacy: .public) on \(screen?.localizedName ?? "none", privacy: .public); menu \(r(menuWindow?.frame), privacy: .public) on \(menuWindow?.screen?.localizedName ?? "none", privacy: .public); screens \(screens, privacy: .public)")
     }
 
     // MARK: Actions
