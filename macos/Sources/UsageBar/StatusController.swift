@@ -12,7 +12,8 @@ enum DebugNotification {
     static let closeSettings = Notification.Name("com.sipheren.usagebar.closeSettings")
     static let setLayout = Notification.Name("com.sipheren.usagebar.setLayout")
     static let setStyle = Notification.Name("com.sipheren.usagebar.setStyle")
-    static let all = [openMenu, connectWork, closeMenu, openSettings, closeSettings, setLayout, setStyle]
+    static let resetIcon = Notification.Name("com.sipheren.usagebar.resetIcon")
+    static let all = [openMenu, connectWork, closeMenu, openSettings, closeSettings, setLayout, setStyle, resetIcon]
     /// Darwin notification name for closing an open menu (see StatusController).
     static let closeMenuDarwin = "com.sipheren.usagebar.closeMenu"
 }
@@ -29,9 +30,7 @@ final class StatusController: NSObject, NSMenuDelegate {
     private var updateScheduled = false
     private var closeMenuToken: Int32 = 0
     private var closeMenuPoll: Timer?
-    /// While the menu is open the label image is held: a new image changes the item's width and makes AppKit
-    /// rebuild it, and the open menu then loses its anchor and is pushed to the edge of the screen.
-    private var menuIsOpen = false
+    private var iconReset: DispatchWorkItem?
 
     init(store: AppStore) {
         self.store = store
@@ -56,6 +55,8 @@ final class StatusController: NSObject, NSMenuDelegate {
         // notifications and the main queue wait until it closes. So `--close-menu` posts a Darwin
         // notification that a `.common` timer polls, only while the menu is open (see menuWillOpen).
         notify_register_check(DebugNotification.closeMenuDarwin, &closeMenuToken)
+        NotificationCenter.default.addObserver(self, selector: #selector(screensChanged(_:)),
+                                               name: NSApplication.didChangeScreenParametersNotification, object: nil)
         updateStatusImage(force: true)
     }
 
@@ -112,7 +113,7 @@ final class StatusController: NSObject, NSMenuDelegate {
     /// new image makes AppKit rebuild the status item, which fires that observation again (a redraw loop
     /// that held a CPU core busy).
     private func updateStatusImage(force: Bool) {
-        guard let button = statusItem.button, !menuIsOpen else { return }
+        guard let button = statusItem.button else { return }
         let model = store.menuBarModel()
         guard force || model != lastModel else { return }
         lastModel = model
@@ -124,7 +125,6 @@ final class StatusController: NSObject, NSMenuDelegate {
     // MARK: NSMenuDelegate
 
     func menuWillOpen(_ menu: NSMenu) {
-        menuIsOpen = true
         logMenuPlacement("opening")
         store.menuWillOpen()
         resizeHostingView()
@@ -150,22 +150,58 @@ final class StatusController: NSObject, NSMenuDelegate {
     func menuDidClose(_ menu: NSMenu) {
         closeMenuPoll?.invalidate()
         closeMenuPoll = nil
-        menuIsOpen = false
-        updateStatusImage(force: false)   // apply any label change held while the menu was open
     }
 
-    /// Logs the screen, the icon's frame and the menu's frame (screen points), to find a menu that opens away
-    /// from its icon. Frames only, nothing personal.
-    private func logMenuPlacement(_ stage: String) {
-        func r(_ f: NSRect?) -> String {
-            guard let f else { return "none" }
-            return "\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))"
+    // MARK: Screen changes
+
+    /// macOS places the menu under the frame it holds for the status item. After the screens change that frame
+    /// can be left wrong (seen: flush against the right edge of a new wide display while the icon was drawn
+    /// far to its left), so the menu opens away from the icon until the item is laid out again.
+    @objc private func screensChanged(_ note: Notification) {
+        // Screen changes arrive in bursts: act once they settle. The main queue also waits while the menu is open.
+        iconReset?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.resetIconPlacement() }
         }
+        iconReset = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    /// Hides and re-shows the status item so macOS places it again, and redraws the label.
+    private func resetIconPlacement() {
+        iconReset = nil
+        Log.ui.notice("screens changed, before: \(self.placementText(), privacy: .public)")
+        statusItem.isVisible = false
+        statusItem.isVisible = true
+        updateStatusImage(force: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                Log.ui.notice("screens changed, after: \(self.placementText(), privacy: .public)")
+            }
+        }
+    }
+
+    // MARK: Placement log
+
+    private func rectText(_ f: NSRect?) -> String {
+        guard let f else { return "none" }
+        return "\(Int(f.minX)),\(Int(f.minY)) \(Int(f.width))x\(Int(f.height))"
+    }
+
+    /// The icon's frame as macOS holds it, its screen, and every screen (points). Frames only, nothing personal.
+    private func placementText() -> String {
         let iconWindow = statusItem.button?.window
-        let screen = iconWindow?.screen
+        let screens = NSScreen.screens.map { "\($0.localizedName) \(rectText($0.frame))" }.joined(separator: "; ")
+        return "icon \(rectText(iconWindow?.frame)) on \(iconWindow?.screen?.localizedName ?? "none"); screens \(screens)"
+    }
+
+    /// Logs where macOS thinks the icon is, where the pointer is (on a click, the icon's real place) and where
+    /// the menu landed, to find a menu that opens away from its icon.
+    private func logMenuPlacement(_ stage: String) {
+        let pointer = NSEvent.mouseLocation
         let menuWindow = hosting.window
-        let screens = NSScreen.screens.map { "\($0.localizedName) \(r($0.frame))" }.joined(separator: "; ")
-        Log.ui.notice("menu \(stage, privacy: .public): icon \(r(iconWindow?.frame), privacy: .public) on \(screen?.localizedName ?? "none", privacy: .public); menu \(r(menuWindow?.frame), privacy: .public) on \(menuWindow?.screen?.localizedName ?? "none", privacy: .public); screens \(screens, privacy: .public)")
+        Log.ui.notice("menu \(stage, privacy: .public): pointer \(Int(pointer.x), privacy: .public),\(Int(pointer.y), privacy: .public); menu \(self.rectText(menuWindow?.frame), privacy: .public); \(self.placementText(), privacy: .public)")
     }
 
     // MARK: Actions
@@ -198,6 +234,8 @@ final class StatusController: NSObject, NSMenuDelegate {
             statusItem.button?.performClick(nil)
         case DebugNotification.closeMenu:
             menu.cancelTracking()
+        case DebugNotification.resetIcon:
+            resetIconPlacement()
         case DebugNotification.connectWork:
             store.connectWork()
         case DebugNotification.openSettings:

@@ -18,6 +18,8 @@ enum DebugCommands {
                              no secret read, nothing saved)
       --unregister-login-item  Remove Usage Bar from Login Items (used by macos/scripts/uninstall.sh)
       --close-menu           Ask the running app to close its menu
+      --reset-icon           Ask the running app to do what it does after the screens change: hide and re-show
+                             its menu bar item, logging the item's frame before and after
       --open-settings TAB    Ask the running app to open Settings on general|accounts|about
       --close-settings       Ask the running app to close Settings
       --set-layout both|one  Ask the running app to switch the dropdown layout
@@ -43,6 +45,9 @@ enum DebugCommands {
             return 0
         case "--connect-work":
             post(DebugNotification.connectWork, nil)
+            return 0
+        case "--reset-icon":
+            post(DebugNotification.resetIcon, nil)
             return 0
         case "--close-menu":
             // A Darwin notification reaches the app even while its menu is tracking.

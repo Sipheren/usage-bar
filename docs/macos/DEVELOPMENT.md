@@ -38,7 +38,7 @@ at 16 pt on the real menu bar before you commit it.
 - `macos/VERSION` holds the macOS app's version (SemVer). `build.sh` writes it to
   `CFBundleShortVersionString`. Releases are tagged `macos-vX.Y.Z`.
 - In a git checkout the build number is the repository's commit count and About shows the short hash:
-  "Version 0.3.7 (build 42 · abc1234)". Outside git the build number is a timestamp.
+  "Version 0.3.8 (build 42 · abc1234)". Outside git the build number is a timestamp.
 - Record every change in `CHANGELOG.md` (Keep a Changelog format, each entry naming its platform) and
   bump `macos/VERSION` when you release.
 
@@ -60,6 +60,7 @@ Run them on the installed app, for example
 | `--render-menubar DIR` | Draws the menu bar label in every style to PNG sample sheets. Makes one Claude Code usage request. |
 | `--open-menu [secs]` | Opens the running app's menu, closing it after `secs` (default 6, at most 30). |
 | `--close-menu` | Closes the menu. |
+| `--reset-icon` | Does what the app does after the screens change: hides and re-shows its menu bar item and logs the item's frame before and after (`ui` category). |
 | `--open-settings general\|accounts\|about` | Opens Settings on a tab. |
 | `--close-settings` | Closes Settings. |
 | `--set-layout both\|one` | Switches the dropdown layout. |
