@@ -1,5 +1,20 @@
 # Devlog
 
+## 2026-12-18 (macOS 0.3.8)
+
+- Seen at work on a 5120x1440 main display with a second display: the click at 09:53 logged the icon at
+  x 4983 (flush right: 4983 + 137 = 5120) while it was drawn near x 3480, and the menu opened at x 4754.
+  The app had run since 15 Dec, launched at home on one display. A later open logged 3478 and the menu
+  opened under the icon, so the stale frame had corrected itself in between.
+- 0.3.7's cause was wrong: the frame was already wrong at `menuWillOpen`, before any refresh or redraw.
+  The label hold is removed.
+- `StatusController` now observes `didChangeScreenParametersNotification` and, 1 s after the last one,
+  hides and re-shows the status item and redraws the label, logging the frame before and after.
+  `--reset-icon` runs the same step by hand.
+- Checked by forcing the item's window to the right edge with a temporary build: the menu then opened at
+  x 4754, as in the report; after the reset the frame was back at 3474 and the menu opened at 3469. The
+  hide and re-show left the item in the same place in the menu bar. Not yet seen on a real screen change.
+
 ## 2026-12-15 (macOS 0.3.7)
 
 - Reported: on a larger dual-display setup at work, the dropdown sometimes opened pinned to the right edge

@@ -16,6 +16,20 @@ The existing tags `v0.1.0` and `v0.2.0` are macOS releases.
   `scripts/release.sh`. Each has `INSTALL.txt` (and `Install.cmd` on Windows) at the top and installs
   with one command; the README has a Download section.
 
+## [macOS 0.3.8] - 2026-12-18
+
+### Fixed
+- macOS: the dropdown could open pinned to the right edge of the screen instead of under the menu bar
+  icon, after the screens changed (for example moving from a home display to a dual-display desk). macOS
+  places the menu under the position it holds for the icon, and after the screens changed that position
+  could be left at the right edge of the new main display while the icon was drawn far to its left. When
+  the screens change, the app now hides and re-shows its menu bar item so macOS places it again, and
+  redraws the label.
+- macOS: 0.3.7's change (holding the label while the menu is open) is removed. It aimed at the wrong
+  cause: the logged position was already wrong before the menu opened.
+- macOS: the log records the icon's position before and after each screen change, and the pointer
+  position each time the menu opens.
+
 ## [macOS 0.3.7] - 2026-12-15
 
 ### Fixed
